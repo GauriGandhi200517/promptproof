@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f6f9" id="theme-color"><meta name="description" content="Run repeatable checks on AI responses, compare models, and track regressions. All evaluation happens locally.">
+<title>PromptProof · AI evaluation lab</title><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="appearance.css"><script src="appearance.js"></script>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <a class="brand" href="#overview" aria-label="PromptProof home"><span class="brandmark"><svg viewBox="0 0 32 32" fill="none"><path d="M8 8h10a5 5 0 0 1 0 10H8m0-10v16" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="m17 23 4 4 7-8" stroke="#0d2732" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><b>PromptProof</b><small>AI evaluation lab</small></span></a>
+  <div class="side-label">WORKSPACE</div>
+  <nav aria-label="Main navigation">
+    <button class="nav active" data-view="overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Overview</button>
+    <button class="nav" data-view="cases"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Test suite <span id="side-count" class="nav-count">0</span></button>
+    <button class="nav" data-view="history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-7M3 4v6h6M12 7v5l3 2"/></svg>Run history</button>
+  </nav>
+  <div class="side-label spaced">DATA</div>
+  <nav aria-label="Data">
+    <button class="nav" id="export-workspace"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></svg>Export workspace</button>
+    <button class="nav" id="import-workspace"><svg viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M4 15v5h16v-5"/></svg>Import workspace</button>
+    <input id="file-import" type="file" accept="application/json,.json" hidden>
+  </nav>
+  <div class="sidebar-bottom"><div class="private-label"><span class="lock-icon">◈</span> Device-local workspace</div><p>Responses and test data stay in this browser unless you export them.</p><span class="version">MVP · v1.1</span></div>
+</aside>
+<main>
+  <header class="topbar"><div><span class="crumb">Workspace</span><span class="slash"> / </span><b id="top-view">Overview</b></div><div class="top-actions"><span class="top-pill"><i></i>Local evaluation</span><button class="appearance-trigger" id="appearance-button" type="button" aria-haspopup="dialog" title="Choose your theme and background"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg><span>Appearance</span></button></div></header>
+  <section id="overview" class="view">
+    <div class="hero">
+      <div><div class="eyebrow"><span class="hero-dot"></span> THE AI QUALITY WORKBENCH</div><h1>Trust your outputs.<br><em>Test them first.</em></h1><p>Compare model responses with repeatable tests, spot regressions, and turn guesswork into measurable quality.</p><div class="hero-actions"><button class="primary" id="run-button">▶&nbsp; Run evaluation</button><button class="secondary dark" data-view="cases">Manage test cases</button></div></div>
+      <div class="hero-visual" aria-hidden="true"><div class="ring r1"></div><div class="ring r2"></div><div class="visual-content"><div class="visual-tag">EVALUATION PIPELINE</div><div class="visual-row"><span>Response A</span><span>Response B</span></div><div class="visual-link"></div><div class="visual-node">✓ &nbsp; Deterministic checks</div><div class="visual-link short"></div><div class="visual-node final">≡ &nbsp; Compare &amp; improve</div></div></div>
+    </div>
+    <div class="section-head"><div><h2>Evaluation summary</h2><p id="summary-sub">Current test suite</p></div><button id="download-csv" class="secondary">Download CSV</button></div>
+    <div class="metric-grid" id="metrics"></div>
+    <div class="comparison-grid">
+      <section class="card comparison"><div class="card-title"><div><h3>Model comparison</h3><p>Passing cases, on configured checks</p></div><span class="tag">RULE-BASED</span></div><div id="compare-chart"></div><div id="compare-note" class="compare-note"></div></section>
+      <section class="card configuration"><div class="card-title"><div><h3>Model labels</h3><p>Identify the two systems you're evaluating.</p></div><span class="tag muted">EDITABLE</span></div><label for="model-a">Baseline (A)</label><input id="model-a" maxlength="50" placeholder="e.g. GPT model"><label for="model-b">Challenger (B)</label><input id="model-b" maxlength="50" placeholder="e.g. Local model"><div class="hint">Paste actual model responses in each test case. PromptProof does not call an AI model.</div></section>
+    </div>
+    <section class="card results"><div class="card-title"><div><h3>Case results</h3><p>Run the suite to save a snapshot; shown below are live results.</p></div><button class="text-btn" id="results-to-suite">Edit cases</button></div><div id="result-list"></div></section>
+    <div class="method"><span>ⓘ</span><div><strong>Transparent evaluation, not an AI judge.</strong> A case passes when its required phrases appear, forbidden phrases are absent, minimum words are met, and any configured reference-overlap threshold is met. Keyword checks and token F1 cannot establish factual accuracy; add manual ratings for qualities that need judgment.</div></div>
+  </section>
+  <section id="cases" class="view" hidden>
+    <div class="pagehead"><div><div class="eyebrow light">BUILD YOUR BENCHMARK</div><h1>Test suite</h1><p>Define reproducible cases and paste real responses for A and B.</p></div><button id="add-case" class="primary">＋ Add test case</button></div>
+    <div class="toolbar"><label class="searchbox"><span aria-hidden="true">⌕</span><input id="search" placeholder="Search cases…" aria-label="Search cases"></label><select id="filter" aria-label="Filter test cases"><option value="all">All categories</option></select><button class="secondary" id="demo-reset">Load sample suite</button></div>
+    <div class="case-grid" id="case-grid"></div>
+    <div class="method"><span>ⓘ</span><div>Sample cases are synthetic only. Add your own RAG outputs, customer-support answers, or coding responses to measure actual behavior.</div></div>
+  </section>
+  <section id="history" class="view" hidden>
+    <div class="pagehead"><div><div class="eyebrow light">ITERATE WITH EVIDENCE</div><h1>Run history</h1><p>Saved snapshots let you compare results as your prompts change.</p></div><button id="history-run" class="primary">▶&nbsp; Run evaluation</button></div>
+    <div id="history-list"></div>
+  </section>
+  <footer>PromptProof <span>·</span> Built for thoughtful AI development <span>·</span> No external AI API <span>·</span> Saved in this browser</footer>
+</main></div>
+<dialog id="case-dialog" aria-labelledby="dialog-title"><form id="case-form"><div class="modal-head"><div><div class="eyebrow light">TEST DESIGN</div><h2 id="dialog-title">Add test case</h2></div><button type="button" class="icon-btn" id="close-dialog" aria-label="Close">×</button></div>
+<div class="modal-body"><div class="two"><label>Case name<input id="field-title" required maxlength="100" placeholder="e.g. Citation precision"></label><label>Category<input id="field-category" required maxlength="50" list="category-options" placeholder="e.g. RAG"><datalist id="category-options"><option>RAG</option><option>Safety</option><option>Customer support</option><option>Reasoning</option><option>Code</option><option>Formatting</option></datalist></label></div>
+<label>Prompt / question<textarea id="field-prompt" rows="3" required placeholder="What did you ask your model?"></textarea></label>
+<div class="subheading"><h3>Expected behavior</h3><p>Optional checks; configure at least one automatic check.</p></div>
+<div class="two"><label>Required phrases <small>one per line</small><textarea id="field-required" rows="3" placeholder="e.g. source"></textarea></label><label>Forbidden phrases <small>one per line</small><textarea id="field-forbidden" rows="3" placeholder="e.g. guaranteed"></textarea></label></div>
+<label>Reference answer <small>optional, used for token F1</small><textarea id="field-reference" rows="3" placeholder="A known-good answer, if available"></textarea></label>
+<div class="two"><label>Minimum words<input id="field-minWords" type="number" min="0" max="10000" step="1" value="0"></label><label>Minimum token F1 (%)<input id="field-minF1" type="number" min="0" max="100" step="1" value="0"><small>Requires a reference answer</small></label></div>
+<div class="subheading"><h3>Model responses</h3><p>Paste the actual output from each model.</p></div>
+<div class="two"><label><span id="label-a">Baseline A</span><textarea id="field-a" rows="5" placeholder="Paste response A"></textarea></label><label><span id="label-b">Challenger B</span><textarea id="field-b" rows="5" placeholder="Paste response B"></textarea></label></div>
+<div class="two"><label>Manual quality rating A<select id="field-ratingA"><option value="">Not rated</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><label>Manual quality rating B<select id="field-ratingB"><option value="">Not rated</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label></div>
+<label>Reviewer notes<textarea id="field-notes" rows="2" placeholder="Accuracy, tone, issues or reasoning noted by a human…"></textarea></label>
+<p class="error" id="form-error" role="alert"></p></div>
+<div class="modal-foot"><button type="button" class="secondary" id="cancel-dialog">Cancel</button><button type="submit" class="primary">Save test case</button></div></form></dialog>
+<dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message"><div class="modal-head"><h2 id="confirm-title">Confirm</h2></div><div class="modal-body"><p id="confirm-message"></p></div><div class="modal-foot"><button class="secondary" id="confirm-cancel">Cancel</button><button class="danger" id="confirm-yes">Continue</button></div></dialog>
+<dialog id="appearance-dialog" aria-labelledby="appearance-title" aria-describedby="appearance-description">
+<div class="modal-head"><div><div class="eyebrow light">YOUR WORKSPACE</div><h2 id="appearance-title">Appearance</h2></div><button type="button" class="icon-btn" id="appearance-close" aria-label="Close appearance settings">×</button></div>
+<div class="modal-body appearance-body"><p id="appearance-description" class="appearance-description">Make PromptProof yours. Changes apply instantly, and each visitor's choices are saved only in their own browser.</p>
+<fieldset class="appearance-fieldset"><legend>Theme</legend><div class="theme-options">
+<label class="theme-option"><input type="radio" name="appearance-mode" value="light"><span class="theme-card"><span class="theme-preview light-preview" aria-hidden="true"><i></i><i></i><i></i></span><strong>Light</strong><small>Bright canvas</small></span></label>
+<label class="theme-option"><input type="radio" name="appearance-mode" value="dark"><span class="theme-card"><span class="theme-preview dark-preview" aria-hidden="true"><i></i><i></i><i></i></span><strong>Dark</strong><small>Low-light comfort</small></span></label>
+<label class="theme-option"><input type="radio" name="appearance-mode" value="system"><span class="theme-card"><span class="theme-preview system-preview" aria-hidden="true"><i></i><i></i><i></i></span><strong>System</strong><small>Follows your device</small></span></label>
+</div></fieldset>
+<fieldset class="appearance-fieldset"><legend>Background color</legend><p class="appearance-help">Choose a subtle workspace tint. Cards, charts and text keep their theme contrast.</p><div class="background-options" id="background-options">
+<button type="button" class="background-option" data-background="default" aria-pressed="false"><span class="color-swatch default-swatch">◐</span><span>Default</span></button>
+<button type="button" class="background-option" data-background="ocean" aria-pressed="false"><span class="color-swatch" style="--swatch:#4398e0"></span><span>Ocean</span></button>
+<button type="button" class="background-option" data-background="sage" aria-pressed="false"><span class="color-swatch" style="--swatch:#64ad85"></span><span>Sage</span></button>
+<button type="button" class="background-option" data-background="lavender" aria-pressed="false"><span class="color-swatch" style="--swatch:#a38dd9"></span><span>Lavender</span></button>
+<button type="button" class="background-option" data-background="rose" aria-pressed="false"><span class="color-swatch" style="--swatch:#e69cba"></span><span>Rose</span></button>
+<button type="button" class="background-option" data-background="amber" aria-pressed="false"><span class="color-swatch" style="--swatch:#eab765"></span><span>Amber</span></button></div>
+<div class="custom-background"><label for="appearance-color">Custom color</label><div class="color-inputs"><input type="color" id="appearance-color" value="#4398e0" aria-label="Choose custom background color"><input type="text" id="appearance-hex" value="#4398e0" aria-label="Custom background hex code" maxlength="7" spellcheck="false" autocapitalize="off" placeholder="#4398E0"><button class="secondary" id="appearance-apply" type="button">Apply color</button></div><p class="appearance-help" id="appearance-status" aria-live="polite"></p></div>
+</fieldset></div>
+<div class="modal-foot appearance-foot"><button type="button" class="secondary" id="appearance-reset">Reset appearance</button><button type="button" class="primary" id="appearance-done">Done</button></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="engine.js"></script><script src="app.js"></script>
+</body></html>
