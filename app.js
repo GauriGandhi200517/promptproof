@@ -4,7 +4,7 @@ const E=window.PromptProof;
 const $=id=>document.getElementById(id);
 const STORE='promptproof.v1';
 let state,editing=null,confirmAction=null,toastTimer;
-const views=['overview','cases','history'];
+const views=['overview','cases','chat','history'];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=n=>n===null?'—':Math.round(n)+'%';
 const avg=n=>n===null?'—':n.toFixed(1);
@@ -22,7 +22,7 @@ function metric(title,value,sub,symbol){return '<article class="metric"><div cla
 function bar(label,rate,isB){return '<div class="bar-block"><div class="bar-label"><span>'+esc(label)+'</span><b>'+pct(rate)+'</b></div><div class="bar" role="img" aria-label="'+esc(label)+' pass rate: '+pct(rate)+'"><div class="bar-fill '+(isB?'b':'')+'" style="width:'+(rate??0)+'%"></div></div></div>';}
 function resultsHtml(results,labelA,labelB){
   if(!results.length)return '<div class="empty"><strong>No test cases yet</strong><p>Add a prompt and checks to start evaluating.</p><button class="primary" data-view="cases">Open test suite</button></div>';
-  return '<div class="result-row header"><span>Test case</span><span>'+esc(labelA)+'</span><span>'+esc(labelB)+'</span></div>'+results.map(c=>'<div class="result-row"><div><strong>'+esc(c.title)+'</strong><small>'+esc(c.category)+'</small></div><div>'+badge(c.a)+'<small>'+esc(c.a.reason)+'</small></div><div>'+badge(c.b)+'<small>'+esc(c.b.reason)+'</small></div></div>').join('');
+  return '<div class="result-row header"><span>Test case</span><span>'+esc(labelA)+'</span><span>'+esc(labelB)+'</span></div>'+results.map(c=>'<div class="result-row"><div><strong>'+esc(c.title)+'</strong><small>'+esc(c.category)+'</small></div><div>'+badge(c.a)+'<small>'+esc(c.a.reason)+'</small>'+(c.sourceA?'<small class="ai-provenance">'+esc(c.sourceA)+'</small>':'')+'</div><div>'+badge(c.b)+'<small>'+esc(c.b.reason)+'</small>'+(c.sourceB?'<small class="ai-provenance">'+esc(c.sourceB)+'</small>':'')+'</div></div>').join('');
 }
 function renderOverview(){
   const result=live(),a=result.a,b=result.b;
@@ -40,7 +40,7 @@ function checksHtml(e){
   if(!e.checks.length)return '<span class="response-details">'+esc(e.reason)+'</span>';
   return '<details class="response-details"><summary>'+esc(e.reason)+(e.overlap!==null?' · F1 '+Math.round(e.overlap)+'%':'')+(e.rating?' · rated '+e.rating+'/5':'')+'</summary>'+e.checks.map(x=>'<div class="check-'+(x.passed?'pass':'fail')+'">'+(x.passed?'✓ ':'× ')+esc(x.kind)+': '+esc(x.detail)+'</div>').join('')+'</details>';
 }
-function responseBlock(label,raw,e){return '<div><div class="response-line"><strong>'+esc(label)+'</strong>'+badge(e)+'</div><div class="response-preview">'+esc(raw||'No response entered.')+'</div>'+checksHtml(e)+'</div>';}
+function responseBlock(label,raw,e,source){return '<div><div class="response-line"><strong>'+esc(label)+'</strong>'+badge(e)+'</div><div class="response-preview">'+esc(raw||'No response entered.')+'</div>'+checksHtml(e)+(source?'<div class="ai-provenance">'+esc(source)+'</div>':'')+'</div>';}
 function renderCases(){
   const selected=$('filter').value;
   const cats=[...new Set(state.cases.map(c=>c.category))].sort((a,b)=>a.localeCompare(b));
@@ -53,7 +53,7 @@ function renderCases(){
   $('case-grid').innerHTML=cases.map(c=>{
     const chips=[];const req=c.required.split(/\r?\n/).filter(s=>s.trim()).length,forb=c.forbidden.split(/\r?\n/).filter(s=>s.trim()).length;
     if(req)chips.push(req+' required');if(forb)chips.push(forb+' forbidden');if(c.minWords)chips.push(c.minWords+' min words');if(c.reference)chips.push(c.minF1?'F1 ≥ '+c.minF1+'%':'Reference F1');if(isSample(c))chips.push('Sample case');
-    return '<article class="card case-card"><div class="case-top"><div><span class="tag">'+esc(c.category)+'</span><h3>'+esc(c.title)+'</h3></div></div><p class="case-prompt">'+esc(c.prompt)+'</p><div class="case-flags">'+chips.map(x=>'<span class="chip">'+esc(x)+'</span>').join('')+'</div><div class="case-response">'+responseBlock(state.labelA,c.a,E.evaluate(c,'a'))+responseBlock(state.labelB,c.b,E.evaluate(c,'b'))+'</div><div class="case-actions"><button class="delete-btn" data-action="delete" data-id="'+esc(c.id)+'">Delete</button><button class="secondary" data-action="edit" data-id="'+esc(c.id)+'">Edit case</button></div></article>';
+    return '<article class="card case-card"><div class="case-top"><div><span class="tag">'+esc(c.category)+'</span><h3>'+esc(c.title)+'</h3></div></div><p class="case-prompt">'+esc(c.prompt)+'</p><div class="case-flags">'+chips.map(x=>'<span class="chip">'+esc(x)+'</span>').join('')+'</div><div class="case-response">'+responseBlock(state.labelA,c.a,E.evaluate(c,'a'),c.sourceA)+responseBlock(state.labelB,c.b,E.evaluate(c,'b'),c.sourceB)+'</div><div class="case-actions"><button class="delete-btn" data-action="delete" data-id="'+esc(c.id)+'">Delete</button><button class="secondary" data-action="edit" data-id="'+esc(c.id)+'">Edit case</button></div></article>';
   }).join('');
 }
 function formatRunDate(date){return new Date(date).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});}
@@ -70,7 +70,7 @@ function switchView(name,updateHash=true){
   if(!views.includes(name))name='overview';
   for(const n of views)$(n).hidden=n!==name;
   document.querySelectorAll('.nav[data-view]').forEach(b=>{const active=b.dataset.view===name;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-  $('top-view').textContent={overview:'Overview',cases:'Test suite',history:'Run history'}[name];
+  $('top-view').textContent={overview:'Overview',cases:'Test suite',chat:'AI Chat',history:'Run history'}[name];
   if(updateHash&&location.hash!=='#'+name)location.hash=name;
   renderAll();
   if(updateHash)window.scrollTo({top:0,behavior:'instant'});
@@ -82,14 +82,14 @@ function runSuite(){
   let removed=false;if(state.history.length>50){state.history.pop();removed=true;}
   renderAll();savedMessage('Evaluation saved: '+dataText(state.cases)+(removed?' · oldest run removed (50-run limit)':'')+'.');
 }
-const fields=['title','category','prompt','required','forbidden','reference','minWords','minF1','a','b','ratingA','ratingB','notes'];
+const fields=['title','category','prompt','required','forbidden','reference','minWords','minF1','a','b','ratingA','ratingB','notes','sourceA','sourceB'];
 function openCase(id=null){
   const c=id?state.cases.find(x=>x.id===id):null;if(id&&!c)return;
   if(!id&&state.cases.length>=150){toast('Limit reached: 150 test cases per workspace.');return;}
   editing=id;
   $('dialog-title').textContent=c?'Edit test case':'Add test case';$('label-a').textContent=state.labelA+' response';$('label-b').textContent=state.labelB+' response';
   for(const f of fields)$('field-'+f).value=c?c[f]??'':f==='category'?'General':['minWords','minF1'].includes(f)?0:'';
-  $('form-error').textContent='';$('case-dialog').showModal();$('field-title').focus();
+  $('form-error').textContent='';$('case-dialog').showModal();window.dispatchEvent(new Event('promptproof:case-open'));$('field-title').focus();
 }
 function closeCase(){$('case-dialog').close();editing=null;}
 function saveCase(e){

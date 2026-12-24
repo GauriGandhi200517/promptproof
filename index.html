@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f4f6f9" id="theme-color"><meta name="description" content="Run repeatable checks on AI responses, compare models, and track regressions. All evaluation happens locally.">
-<title>PromptProof · AI evaluation lab</title><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="appearance.css"><script src="appearance.js"></script>
+<title>PromptProof · AI evaluation lab</title><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="appearance.css"><link rel="stylesheet" href="ai.css"><script src="appearance.js"></script>
 </head>
 <body>
 <div class="shell">
@@ -13,6 +13,7 @@
   <nav aria-label="Main navigation">
     <button class="nav active" data-view="overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Overview</button>
     <button class="nav" data-view="cases"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Test suite <span id="side-count" class="nav-count">0</span></button>
+    <button class="nav" data-view="chat"><svg viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7l-5 3v-3H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M8 9h8M8 13h5"/></svg>AI Chat <span class="nav-count ai-nav-badge">LOCAL</span></button>
     <button class="nav" data-view="history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-7M3 4v6h6M12 7v5l3 2"/></svg>Run history</button>
   </nav>
   <div class="side-label spaced">DATA</div>
@@ -21,7 +22,7 @@
     <button class="nav" id="import-workspace"><svg viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M4 15v5h16v-5"/></svg>Import workspace</button>
     <input id="file-import" type="file" accept="application/json,.json" hidden>
   </nav>
-  <div class="sidebar-bottom"><div class="private-label"><span class="lock-icon">◈</span> Device-local workspace</div><p>Responses and test data stay in this browser unless you export them.</p><span class="version">MVP · v1.1</span></div>
+  <div class="sidebar-bottom"><div class="private-label"><span class="lock-icon">◈</span> Device-local workspace</div><p>Responses and test data stay in this browser unless you export them.</p><span class="version">MVP · v1.2</span></div>
 </aside>
 <main>
   <header class="topbar"><div><span class="crumb">Workspace</span><span class="slash"> / </span><b id="top-view">Overview</b></div><div class="top-actions"><span class="top-pill"><i></i>Local evaluation</span><button class="appearance-trigger" id="appearance-button" type="button" aria-haspopup="dialog" title="Choose your theme and background"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg><span>Appearance</span></button></div></header>
@@ -34,7 +35,7 @@
     <div class="metric-grid" id="metrics"></div>
     <div class="comparison-grid">
       <section class="card comparison"><div class="card-title"><div><h3>Model comparison</h3><p>Passing cases, on configured checks</p></div><span class="tag">RULE-BASED</span></div><div id="compare-chart"></div><div id="compare-note" class="compare-note"></div></section>
-      <section class="card configuration"><div class="card-title"><div><h3>Model labels</h3><p>Identify the two systems you're evaluating.</p></div><span class="tag muted">EDITABLE</span></div><label for="model-a">Baseline (A)</label><input id="model-a" maxlength="50" placeholder="e.g. GPT model"><label for="model-b">Challenger (B)</label><input id="model-b" maxlength="50" placeholder="e.g. Local model"><div class="hint">Paste actual model responses in each test case. PromptProof does not call an AI model.</div></section>
+      <section class="card configuration"><div class="card-title"><div><h3>Model labels</h3><p>Identify the systems or decoding variants you're evaluating.</p></div><span class="tag muted">EDITABLE</span></div><label for="model-a">Baseline (A)</label><input id="model-a" maxlength="50" placeholder="e.g. GPT model"><label for="model-b">Challenger (B)</label><input id="model-b" maxlength="50" placeholder="e.g. Local model"><div class="hint">Paste actual responses or generate them with local AI in the test editor. No external model API is used.</div></section>
     </div>
     <section class="card results"><div class="card-title"><div><h3>Case results</h3><p>Run the suite to save a snapshot; shown below are live results.</p></div><button class="text-btn" id="results-to-suite">Edit cases</button></div><div id="result-list"></div></section>
     <div class="method"><span>ⓘ</span><div><strong>Transparent evaluation, not an AI judge.</strong> A case passes when its required phrases appear, forbidden phrases are absent, minimum words are met, and any configured reference-overlap threshold is met. Keyword checks and token F1 cannot establish factual accuracy; add manual ratings for qualities that need judgment.</div></div>
@@ -49,7 +50,29 @@
     <div class="pagehead"><div><div class="eyebrow light">ITERATE WITH EVIDENCE</div><h1>Run history</h1><p>Saved snapshots let you compare results as your prompts change.</p></div><button id="history-run" class="primary">▶&nbsp; Run evaluation</button></div>
     <div id="history-list"></div>
   </section>
-  <footer>PromptProof <span>·</span> Built for thoughtful AI development <span>·</span> No external AI API <span>·</span> Saved in this browser</footer>
+  <section id="chat" class="view" hidden>
+  <div class="pagehead"><div><div class="eyebrow light">ON-DEVICE AI</div><h1>AI Chat</h1><p>Talk to a real, compact language model running directly in your browser.</p></div><button class="secondary" id="ai-new-chat" type="button">New chat</button></div>
+  <div class="ai-grid">
+    <section class="card ai-chat-card" aria-label="AI conversation">
+      <div class="ai-chat-heading"><div class="ai-avatar">✦</div><div><h3>PromptProof AI</h3><p>Local assistant · SmolLM2-135M-Instruct</p></div><span id="ai-runtime-badge" class="ai-runtime-badge">Not loaded</span></div>
+      <div id="ai-chat-log" class="ai-chat-log" role="log" aria-label="Chat history" aria-live="polite" aria-relevant="additions"></div>
+      <form id="ai-chat-form" class="ai-chat-form"><label for="ai-input">Your message</label><textarea id="ai-input" rows="3" maxlength="2400" placeholder="Ask a question or experiment with an AI response…"></textarea>
+        <div class="ai-composer-actions"><label for="ai-variant">Decoding variant <select id="ai-variant"><option value="focused">Focused (greedy)</option><option value="creative">Creative (sampled)</option></select></label><div class="ai-composer-buttons"><button id="ai-stop" class="secondary" type="button" hidden>Stop</button><button id="ai-send" class="primary" type="submit">Send message</button></div></div>
+        <p class="ai-help">Sending a message loads the model if needed. Short recent chat history is included for context. Responses may be incomplete or incorrect.</p>
+      </form>
+    </section>
+    <aside class="card ai-model-card"><div class="card-title"><div><h3>Run AI locally</h3><p>Free to run on a compatible device.</p></div><span class="tag">NO API KEY</span></div>
+      <div class="ai-model-details"><strong>SmolLM2-135M-Instruct</strong><span>135 million parameters · 8-bit ONNX · CPU/WASM</span><a href="https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct" target="_blank" rel="noopener noreferrer">Model information (Apache-2.0)</a></div>
+      <button id="ai-load" class="primary ai-load" type="button">Load AI model</button>
+      <p class="ai-help">First use downloads about 137 MB of model weights, plus runtime/tokenizer files, from Hugging Face and a library CDN. Use Wi‑Fi and a recent browser. Later visits may reuse cached files.</p>
+      <div id="ai-progress" class="ai-progress" role="progressbar" aria-label="Model file loading progress" aria-valuemin="0" aria-valuemax="100" hidden><div id="ai-progress-fill"></div></div>
+      <div id="ai-status" class="ai-status" aria-live="polite">Not downloaded. Load AI or send a message to start.</div>
+      <div class="ai-limit"><strong>Know the limits</strong><p>Small experimental model for evaluation and learning, not a ChatGPT-grade assistant. It may give wrong answers even to simple questions. CPU inference can be slow; low-memory phones may fail. Try short English prompts on a desktop.</p></div>
+      <div class="ai-limit"><strong>Private by design</strong><p>Model files are downloaded. Messages and generation remain on-device; chat history is stored locally on this browser and can be cleared. Avoid sensitive data.</p></div>
+      <button class="secondary ai-load" data-view="cases" type="button">Generate test responses in Test suite</button>
+    </aside>
+  </div></section>
+<footer>PromptProof <span>·</span> Built for thoughtful AI development <span>·</span> No external AI API <span>·</span> Saved in this browser</footer>
 </main></div>
 <dialog id="case-dialog" aria-labelledby="dialog-title"><form id="case-form"><div class="modal-head"><div><div class="eyebrow light">TEST DESIGN</div><h2 id="dialog-title">Add test case</h2></div><button type="button" class="icon-btn" id="close-dialog" aria-label="Close">×</button></div>
 <div class="modal-body"><div class="two"><label>Case name<input id="field-title" required maxlength="100" placeholder="e.g. Citation precision"></label><label>Category<input id="field-category" required maxlength="50" list="category-options" placeholder="e.g. RAG"><datalist id="category-options"><option>RAG</option><option>Safety</option><option>Customer support</option><option>Reasoning</option><option>Code</option><option>Formatting</option></datalist></label></div>
@@ -58,8 +81,11 @@
 <div class="two"><label>Required phrases <small>one per line</small><textarea id="field-required" rows="3" placeholder="e.g. source"></textarea></label><label>Forbidden phrases <small>one per line</small><textarea id="field-forbidden" rows="3" placeholder="e.g. guaranteed"></textarea></label></div>
 <label>Reference answer <small>optional, used for token F1</small><textarea id="field-reference" rows="3" placeholder="A known-good answer, if available"></textarea></label>
 <div class="two"><label>Minimum words<input id="field-minWords" type="number" min="0" max="10000" step="1" value="0"></label><label>Minimum token F1 (%)<input id="field-minF1" type="number" min="0" max="100" step="1" value="0"><small>Requires a reference answer</small></label></div>
-<div class="subheading"><h3>Model responses</h3><p>Paste the actual output from each model.</p></div>
-<div class="two"><label><span id="label-a">Baseline A</span><textarea id="field-a" rows="5" placeholder="Paste response A"></textarea></label><label><span id="label-b">Challenger B</span><textarea id="field-b" rows="5" placeholder="Paste response B"></textarea></label></div>
+<div class="subheading"><h3>Model responses</h3><p>Paste responses manually, or generate them with the local AI below. The AI receives only the prompt above, never the expected answer or scoring rules.</p></div>
+<div class="editor-ai-panel"><div class="editor-ai-heading"><div><strong>✦ Generate with local AI</strong><p>One model, two independent decoding variants; not two different AI models. Review generated candidates before using them.</p></div><button type="button" class="secondary" id="editor-ai-stop" hidden>Stop</button></div>
+<div class="editor-ai-actions"><label>Response A variant<select id="variant-a" aria-label="Response A decoding variant"><option value="focused">Focused (greedy)</option><option value="creative">Creative (sampled)</option></select><button type="button" class="secondary" id="generate-a">Generate A</button></label><label>Response B variant<select id="variant-b" aria-label="Response B decoding variant"><option value="creative">Creative (sampled)</option><option value="focused">Focused (greedy)</option></select><button type="button" class="secondary" id="generate-b">Generate B</button></label><button type="button" class="primary" id="generate-both">Generate both</button></div>
+<p id="editor-ai-status" class="ai-status" role="status">First use downloads about 137 MB of weights, plus runtime/tokenizer files.</p><p class="ai-help">Free browser-local experimental generation; answers can be wrong and desktop is recommended. Responses are not saved until you choose Use response and save the test case.</p></div>
+<div class="two"><div class="response-editor"><label><span id="label-a">Baseline A</span><textarea id="field-a" rows="5" placeholder="Paste or generate response A"></textarea></label><input type="hidden" id="field-sourceA"><p class="ai-provenance" id="source-a">Source: manual / unspecified</p><div class="ai-candidate" id="candidate-a" hidden><strong>Candidate A</strong><small id="candidate-caption-a"></small><div id="candidate-text-a" class="ai-candidate-text"></div><div class="ai-candidate-actions"><button type="button" class="secondary" id="discard-a">Discard</button><button type="button" class="primary" id="use-a">Use response A</button></div></div></div><div class="response-editor"><label><span id="label-b">Challenger B</span><textarea id="field-b" rows="5" placeholder="Paste or generate response B"></textarea></label><input type="hidden" id="field-sourceB"><p class="ai-provenance" id="source-b">Source: manual / unspecified</p><div class="ai-candidate" id="candidate-b" hidden><strong>Candidate B</strong><small id="candidate-caption-b"></small><div id="candidate-text-b" class="ai-candidate-text"></div><div class="ai-candidate-actions"><button type="button" class="secondary" id="discard-b">Discard</button><button type="button" class="primary" id="use-b">Use response B</button></div></div></div></div>
 <div class="two"><label>Manual quality rating A<select id="field-ratingA"><option value="">Not rated</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><label>Manual quality rating B<select id="field-ratingB"><option value="">Not rated</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label></div>
 <label>Reviewer notes<textarea id="field-notes" rows="2" placeholder="Accuracy, tone, issues or reasoning noted by a human…"></textarea></label>
 <p class="error" id="form-error" role="alert"></p></div>
@@ -84,5 +110,5 @@
 </fieldset></div>
 <div class="modal-foot appearance-foot"><button type="button" class="secondary" id="appearance-reset">Reset appearance</button><button type="button" class="primary" id="appearance-done">Done</button></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="engine.js"></script><script src="app.js"></script>
+<script src="engine.js"></script><script src="app.js"></script><script src="ai.js"></script>
 </body></html>

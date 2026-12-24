@@ -43,7 +43,7 @@ function aggregate(results,key){
   return{passed,failed,pending:evs.length-passed-failed,total:evs.length,rate:passed+failed?100*passed/(passed+failed):null,meanF1:f.length?f.reduce((s,x)=>s+x,0)/f.length:null,referenceCount:f.length,manualAverage:r.length?r.reduce((s,x)=>s+x,0)/r.length:null,rated:r.length};
 }
 function run(cases){
-  const results=cases.map(c=>({id:c.id,title:c.title,category:c.category,a:evaluate(c,'a'),b:evaluate(c,'b')}));
+  const results=cases.map(c=>({id:c.id,title:c.title,category:c.category,...(c.sourceA?{sourceA:c.sourceA}:{}),...(c.sourceB?{sourceB:c.sourceB}:{}),a:evaluate(c,'a'),b:evaluate(c,'b')}));
   return{results,a:aggregate(results,'a'),b:aggregate(results,'b')};
 }
 function changes(current,previous){
@@ -58,8 +58,8 @@ function csvCell(value){
   return '"'+v.replace(/"/g,'""')+'"';
 }
 function csv(labelA,labelB,results){
-  let rows=[['Case','Category',labelA+' status',labelA+' checks',labelA+' token F1 (%)',labelA+' manual /5',labelB+' status',labelB+' checks',labelB+' token F1 (%)',labelB+' manual /5']];
-  for(const c of results){const vals=[c.title,c.category];for(const k of ['a','b']){const e=c[k];vals.push(e.status,e.checks.map(x=>(x.passed?'PASS ':'FAIL ')+x.kind+': '+x.detail).join('; '),e.overlap===null?'':e.overlap.toFixed(1),e.rating??'');}rows.push(vals);}
+  let rows=[['Case','Category',labelA+' status',labelA+' checks',labelA+' token F1 (%)',labelA+' manual /5',labelB+' status',labelB+' checks',labelB+' token F1 (%)',labelB+' manual /5','Response A provenance','Response B provenance']];
+  for(const c of results){const vals=[c.title,c.category];for(const k of ['a','b']){const e=c[k];vals.push(e.status,e.checks.map(x=>(x.passed?'PASS ':'FAIL ')+x.kind+': '+x.detail).join('; '),e.overlap===null?'':e.overlap.toFixed(1),e.rating??'');}vals.push(c.sourceA||'',c.sourceB||'');rows.push(vals);}
   return rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
 }
 const isObject=x=>x&&typeof x==='object'&&!Array.isArray(x);
@@ -69,7 +69,7 @@ const rating=v=>Number.isInteger(v)&&v>=1&&v<=5?v:null;
 function cleanCase(c){
   if(!isObject(c)||typeof c.title!=='string'||!c.title.trim()||typeof c.prompt!=='string'||!c.prompt.trim())throw Error('Every test needs a case name and prompt.');
   const id=str(c.id,120).trim()||unique();
-  return{id,title:str(c.title,100).trim(),category:str(c.category,50).trim()||'General',prompt:str(c.prompt),required:str(c.required,10000),forbidden:str(c.forbidden,10000),reference:str(c.reference),minWords:int(c.minWords,10000),minF1:int(c.minF1,100),a:str(c.a),b:str(c.b),ratingA:rating(c.ratingA),ratingB:rating(c.ratingB),notes:str(c.notes,10000)};
+  return{id,title:str(c.title,100).trim(),category:str(c.category,50).trim()||'General',prompt:str(c.prompt),required:str(c.required,10000),forbidden:str(c.forbidden,10000),reference:str(c.reference),minWords:int(c.minWords,10000),minF1:int(c.minF1,100),a:str(c.a),b:str(c.b),ratingA:rating(c.ratingA),ratingB:rating(c.ratingB),notes:str(c.notes,10000),...(str(c.sourceA,250)?{sourceA:str(c.sourceA,250)}:{}),...(str(c.sourceB,250)?{sourceB:str(c.sourceB,250)}:{})};
 }
 function cleanEval(e){
   if(!isObject(e)||!['pass','fail','pending'].includes(e.status)||!Array.isArray(e.checks))throw Error('Invalid evaluation in history.');
@@ -82,7 +82,7 @@ function sanitize(data){
   for(const c of cases){if(seen.has(c.id))throw Error('Duplicate test case IDs in import.');seen.add(c.id);}
   const history=data.history.map(h=>{
     if(!isObject(h)||!Array.isArray(h.results)||h.results.length>150||!Number.isFinite(Date.parse(h.createdAt)))throw Error('Invalid saved run.');
-    const results=h.results.map(r=>({id:str(r?.id,120),title:str(r?.title,100),category:str(r?.category,50),a:cleanEval(r?.a),b:cleanEval(r?.b)}));
+    const results=h.results.map(r=>({id:str(r?.id,120),title:str(r?.title,100),category:str(r?.category,50),...(str(r?.sourceA,250)?{sourceA:str(r.sourceA,250)}:{}),...(str(r?.sourceB,250)?{sourceB:str(r.sourceB,250)}:{}),a:cleanEval(r?.a),b:cleanEval(r?.b)}));
     return{id:str(h.id,120)||unique(),createdAt:new Date(h.createdAt).toISOString(),labelA:str(h.labelA,50)||'Baseline A',labelB:str(h.labelB,50)||'Challenger B',results,a:aggregate(results,'a'),b:aggregate(results,'b')};
   });
   return{version:VERSION,labelA:str(data.labelA,50)||'Baseline A',labelB:str(data.labelB,50)||'Challenger B',cases,history:history.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))};
